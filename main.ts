@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-function countColumns(line: string): number {
+function countColumns(line) {
   let fields = 1;
   let inQuotes = false;
 
@@ -21,35 +21,26 @@ function countColumns(line: string): number {
   return fields;
 }
 
-function main(): void {
+function main() {
   const inputDir = '/input';
   const outputDir = '/output';
+  const [inputName] = fs.readdirSync(inputDir);
+  if (!inputName) throw new Error('No input file found');
 
-  const entries = fs.readdirSync(inputDir);
-  if (entries.length !== 1) {
-    throw new Error(`Expected exactly 1 file in ${inputDir}, found ${entries.length}`);
+  const data = fs.readFileSync(path.join(inputDir, inputName));
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === 0x0d) throw new Error('CR found; only LF line endings are allowed');
+  }
+  if (data.length === 0 || data[data.length - 1] !== 0x0a) {
+    throw new Error('Input must end with a trailing LF');
   }
 
-  const inputName = entries[0];
-  const outputPath = path.join(outputDir, inputName.endsWith('.in') ? `${inputName.slice(0, -3)}.out` : `${inputName}.out`);
-  const raw = fs.readFileSync(path.join(inputDir, inputName), 'utf8');
+  const lines = data.toString('utf8').split('\n');
+  lines.pop();
 
-  const parts: string[] = [];
-  let start = 0;
-
-  for (let i = 0; i < raw.length; i++) {
-    if (raw[i] === '\n') {
-      parts.push(String(countColumns(raw.slice(start, i))));
-      start = i + 1;
-    }
-  }
-
-  if (start < raw.length) {
-    parts.push(String(countColumns(raw.slice(start))));
-  }
-
+  const outName = inputName.endsWith('.in') ? `${inputName.slice(0, -3)}.out` : `${inputName}.out`;
   fs.mkdirSync(outputDir, { recursive: true });
-  fs.writeFileSync(outputPath, parts.length === 0 ? '' : `${parts.join('\n')}\n`, 'utf8');
+  fs.writeFileSync(path.join(outputDir, outName), `${lines.map(countColumns).join('\n')}\n`);
 }
 
 main();
